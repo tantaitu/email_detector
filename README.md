@@ -368,7 +368,7 @@ email_detector/
 ├── train_baselines.py             # Train TF-IDF LR, Multinomial NB & 23-feature URL RF
 ├── train_phobert.py               # Fine-tune PhoBERT / vietnamese-bi-encoder (FP16 CUDA)
 ├── requirements.txt               # Python package dependencies
-├── Bao_cao_phat_hien_email_lua_dao.docx  # Complete project report (Vietnamese)
+├── Bao_cao_De_tai_8_Phat_hien_Email_URL_Lua_dao_NLP.docx  # Complete project report (Vietnamese)
 │
 ├── core/                          # Shared NLP, URL, Forensics & XAI engine
 │   ├── common.py                  # Text cleaning, Adversarial Normalizer, .eml/DMARC parser, MITRE mapping
