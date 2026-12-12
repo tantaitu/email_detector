@@ -1,0 +1,10 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "Train baselines (LR+NB+URL)", "type": "shell", "command": "python train_baselines.py", "problemMatcher": [], "presentation": { "panel": "dedicated" } },
+    { "label": "Train PhoBERT (GPU)", "type": "shell", "command": "python train_phobert.py", "problemMatcher": [], "presentation": { "panel": "dedicated" } },
+    { "label": "Train PhoBERT (CPU nhẹ)", "type": "shell", "command": "python train_phobert.py --epochs 2 --batch_size 8 --max_len 128 --train_limit 2000 --eval_limit 400 --robust_rows 100", "problemMatcher": [], "presentation": { "panel": "dedicated" } },
+    { "label": "Chạy app", "type": "shell", "command": "python -m streamlit run app.py", "problemMatcher": [], "isBackground": true, "presentation": { "panel": "dedicated" } },
+    { "label": "Kiểm thử nhanh", "type": "shell", "command": "python tests/test_core.py", "problemMatcher": [] }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "1. Train Logistic Regression + Naive Bayes + URL",
+      "type": "debugpy", "request": "launch", "program": "${workspaceFolder}/train_baselines.py",
+      "console": "integratedTerminal", "cwd": "${workspaceFolder}", "env": { "PYTHONUTF8": "1" }
+    },
+    {
+      "name": "2a. Train PhoBERT (GPU)",
+      "type": "debugpy", "request": "launch", "program": "${workspaceFolder}/train_phobert.py",
+      "args": ["--epochs", "4", "--batch_size", "16", "--max_len", "256"],
+      "console": "integratedTerminal", "cwd": "${workspaceFolder}", "env": { "PYTHONUTF8": "1" }
+    },
+    {
+      "name": "2b. Train PhoBERT (CPU, cấu hình nhẹ)",
+      "type": "debugpy", "request": "launch", "program": "${workspaceFolder}/train_phobert.py",
+      "args": ["--epochs", "2", "--batch_size", "8", "--max_len", "128", "--train_limit", "2000", "--eval_limit", "400", "--robust_rows", "100"],
+      "console": "integratedTerminal", "cwd": "${workspaceFolder}", "env": { "PYTHONUTF8": "1" }
+    },
+    {
+      "name": "3. Chạy app (Streamlit)",
+      "type": "debugpy", "request": "launch", "module": "streamlit",
+      "args": ["run", "app.py", "--server.headless", "false"],
+      "console": "integratedTerminal", "cwd": "${workspaceFolder}", "env": { "PYTHONUTF8": "1" }
+    },
+    {
+      "name": "4. Chạy kiểm thử nhanh",
+      "type": "debugpy", "request": "launch", "program": "${workspaceFolder}/tests/test_core.py",
+      "console": "integratedTerminal", "cwd": "${workspaceFolder}", "env": { "PYTHONUTF8": "1" }
+    }
+  ]
+}
