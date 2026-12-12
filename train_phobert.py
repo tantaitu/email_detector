@@ -16,7 +16,7 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 from transformers import AutoModelForSequenceClassification, AutoTokenizer, get_linear_schedule_with_warmup
 
-from core.common import LABELS, LABEL2ID, augment_df, segment_vi
+from core.common import LABELS, LABEL2ID, augment_df, mask_text, perturb, segment_vi
 from core.evaluation import full_report, save_report
 from core.models import PhoBERTModel
 
@@ -41,16 +41,19 @@ def run_eval(model, loader, device, loss_fn):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data_dir", default="data"); ap.add_argument("--out_dir", default="models/phobert")
-    ap.add_argument("--model_name", default="vinai/phobert-base", help="vd: vinai/phobert-base, vinai/phobert-base-v2")
-    ap.add_argument("--epochs", type=int, default=4); ap.add_argument("--batch_size", type=int, default=16)
+    ap.add_argument("--model_name", default="bkai-foundation-models/vietnamese-bi-encoder",
+                    help="mô hình nền kiến trúc PhoBERT (mặc định mở trên HF; vinai/phobert-base cần đăng nhập HF)")
+    ap.add_argument("--epochs", type=int, default=5); ap.add_argument("--batch_size", type=int, default=16)
     ap.add_argument("--grad_accum", type=int, default=1); ap.add_argument("--max_len", type=int, default=256)
     ap.add_argument("--lr", type=float, default=2e-5); ap.add_argument("--weight_decay", type=float, default=0.01)
-    ap.add_argument("--warmup", type=float, default=0.1); ap.add_argument("--patience", type=int, default=2)
-    ap.add_argument("--aug_frac", type=float, default=0.10); ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--warmup", type=float, default=0.1); ap.add_argument("--patience", type=int, default=3)
+    ap.add_argument("--aug_frac", type=float, default=0.15); ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--adv_aug", type=float, default=0.15, help="tỷ lệ tăng cường đối kháng (uppercase, leetspeak) trên train")
+    ap.add_argument("--label_smoothing", type=float, default=0.05, help="label smoothing giúp hiệu chỉnh xác suất và chống quá khớp")
     ap.add_argument("--seg", choices=["pyvi", "none"], default="pyvi", help="tách từ tiếng Việt cho PhoBERT")
     ap.add_argument("--train_limit", type=int, default=0, help="chỉ dùng N mẫu train (chạy thử / máy yếu)")
     ap.add_argument("--eval_limit", type=int, default=0, help="chỉ dùng N mẫu val/test (chạy thử)")
-    ap.add_argument("--robust_rows", type=int, default=400, help="số mẫu test dùng đo độ bền (0 = bỏ qua)")
+    ap.add_argument("--robust_rows", type=int, default=600, help="số mẫu test dùng đo độ bền (0 = bỏ qua)")
     ap.add_argument("--no_amp", action="store_true", help="tắt mixed precision (fp16) trên GPU")
     a = ap.parse_args()
 
@@ -64,7 +67,16 @@ def main():
     # ---- dữ liệu
     tr, va, te = (pd.read_csv(data / f"{s}.csv") for s in ("train", "val", "test"))
     for d in (tr, va, te): d["text"] = d["text"].fillna(""); d["text_masked"] = d["text_masked"].fillna("")
-    tr = augment_df(tr, a.aug_frac)
+    tr_base = tr.copy()
+    tr = augment_df(tr_base, a.aug_frac, seed=a.seed)
+    if a.adv_aug > 0:
+        adv_parts = []
+        for idx_k, kind in enumerate(("uppercase", "leetspeak")):
+            part = tr_base.sample(frac=a.adv_aug / 2.0, random_state=a.seed + 101 + idx_k).copy()
+            part["text"] = part["text"].map(lambda t, k=kind: perturb(t, k, seed=a.seed))
+            part["text_masked"] = part["text"].map(mask_text)
+            adv_parts.append(part)
+        tr = pd.concat([tr] + adv_parts, ignore_index=True)
     if a.train_limit: tr = tr.sample(min(a.train_limit, len(tr)), random_state=a.seed).reset_index(drop=True)
     if a.eval_limit: va, te = va.head(a.eval_limit), te.head(a.eval_limit)
     prep = segment_vi if a.seg == "pyvi" else (lambda x: x)
@@ -87,7 +99,7 @@ def main():
     val_loader = DataLoader(list(zip(va_txt, yva)), batch_size=a.batch_size * 2, shuffle=False, collate_fn=collate)
 
     counts = np.bincount(ytr, minlength=len(LABELS)); w = counts.sum() / (len(LABELS) * np.maximum(counts, 1))
-    loss_fn = torch.nn.CrossEntropyLoss(weight=torch.tensor(w, dtype=torch.float, device=device))
+    loss_fn = torch.nn.CrossEntropyLoss(weight=torch.tensor(w, dtype=torch.float, device=device), label_smoothing=a.label_smoothing)
     no_decay = ["bias", "LayerNorm.weight"]
     params = [{"params": [p for n, p in model.named_parameters() if not any(x in n for x in no_decay)], "weight_decay": a.weight_decay},
               {"params": [p for n, p in model.named_parameters() if any(x in n for x in no_decay)], "weight_decay": 0.0}]

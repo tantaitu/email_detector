@@ -25,12 +25,14 @@ from core.models import SklearnTextModel
 from core.urls import FEATURE_NAMES, url_features
 
 warnings.filterwarnings("ignore", category=ConvergenceWarning)
+warnings.filterwarnings("ignore", category=FutureWarning)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data_dir", default="data"); ap.add_argument("--models_dir", default="models")
     ap.add_argument("--C", type=float, default=10.0, help="độ mạnh (nghịch đảo regularization) của LR")
+    ap.add_argument("--ngram_max", type=int, default=2, help="độ dài n-gram tối đa cho TF-IDF (mặc định 1..2)")
     ap.add_argument("--max_epochs", type=int, default=60); ap.add_argument("--patience", type=int, default=5)
     ap.add_argument("--aug_frac", type=float, default=0.15, help="tỷ lệ thêm bản bỏ dấu/viết thường vào train")
     ap.add_argument("--max_features", type=int, default=150000)
@@ -51,7 +53,7 @@ def main():
 
     # 2. TF-IDF
     stage("TF-IDF")
-    vec = TfidfVectorizer(ngram_range=(1, 2), min_df=2, max_df=0.9, sublinear_tf=True, lowercase=True,
+    vec = TfidfVectorizer(ngram_range=(1, a.ngram_max), min_df=2, max_df=0.9, sublinear_tf=True, lowercase=True,
                           token_pattern=r"(?u)\b\w+\b", max_features=a.max_features)
     Xtr = vec.fit_transform(tqdm(tr_aug["text_masked"], desc="TF-IDF (fit train)", leave=False, position=1))
     Xva = vec.transform(va["text_masked"])
@@ -117,8 +119,8 @@ def main():
 
     # 7. đánh giá đầy đủ (val/test, theo nguồn, độ bền, ablation URL)
     stage("đánh giá")
-    for key, secs, extra in (("lr", lr_time, {"history": history, "params": {"C": a.C, "epochs_run": len(history)}}),
-                             ("nb", nb_time, {"params": {"alpha": best_nb.alpha}})):
+    for key, secs, extra in (("lr", lr_time, {"history": history, "params": {"C": a.C, "ngram_max": a.ngram_max, "aug_frac": a.aug_frac, "max_features": a.max_features, "epochs_run": len(history)}}),
+                             ("nb", nb_time, {"params": {"alpha": best_nb.alpha, "ngram_max": a.ngram_max, "aug_frac": a.aug_frac, "max_features": a.max_features}})):
         model = SklearnTextModel(out / f"{key}_text.joblib", key)
         rep = full_report(model, va, te, extra={"train_time_sec": secs, "url_model": url_info, **extra})
         save_report(rep, out / f"metrics_{key}.json")
