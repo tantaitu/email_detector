@@ -111,6 +111,42 @@ def url_features(url: str) -> dict:
 
 FEATURE_NAMES = list(url_features("https://example.com/").keys())
 
+FEATURE_LABELS_VI = {
+    "url_len": "Độ dài URL",
+    "host_len": "Độ dài tên miền (host)",
+    "n_dots": "Số dấu chấm trong host",
+    "n_hyphens_host": "Số dấu gạch ngang trong host",
+    "n_digits_host": "Số chữ số trong host",
+    "digit_ratio": "Tỷ lệ chữ số trong URL",
+    "has_ip": "Dùng địa chỉ IP trực tiếp",
+    "has_at": "Chứa ký tự '@' che đích",
+    "is_https": "Sử dụng HTTPS",
+    "n_subdomains": "Số cấp tên miền con",
+    "susp_tld": "Đuôi miền (TLD) đáng ngờ",
+    "punycode": "Tên miền punycode (xn--)",
+    "path_len": "Độ dài đường dẫn (path)",
+    "n_params": "Số tham số truy vấn",
+    "host_entropy": "Entropy của tên miền",
+    "has_port": "Dùng cổng mạng không chuẩn",
+    "shortener": "Dịch vụ rút gọn liên kết",
+    "susp_words": "Số từ khóa nhạy cảm",
+    "brand_mismatch": "Mạo danh / typosquatting thương hiệu",
+    "double_slash_path": "Chứa '//' trong path",
+    "n_path_segments": "Số phân đoạn đường dẫn",
+    "long_hex_token": "Chứa chuỗi hex dài (≥10 ký tự)",
+    "ext_php": "Đuôi tệp động/thực thi (.php, .exe...)",
+}
+
+
+def defang_url(url: str) -> str:
+    """Chuyển URL sang dạng defang an toàn cho báo cáo SOC (http->hxxp, '.' trong host -> '[.]')."""
+    u, p, host = parse_url(url)
+    scheme = re.sub(r"^http", "hxxp", p.scheme, flags=re.I)
+    defanged_host = host.replace(".", "[.]") if host else ""
+    port = f":{p.port}" if p.port else ""
+    path_q = (p.path or "") + (f"?{p.query}" if p.query else "") + (f"#{p.fragment}" if p.fragment else "")
+    return f"{scheme}://{defanged_host}{port}{path_q}"
+
 
 def rule_score(url: str):
     """Điểm rủi ro 0..1 theo luật + danh sách lý do (tiếng Việt)."""
